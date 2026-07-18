@@ -1,0 +1,209 @@
+services:
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  # Polls internal-portal-backend's GET /api/registry for both its device list
+  # and each machine type's full simulation shape (kind/nominal/variance/group/
+  # edge/trend_from/trend_to/noise/batch_cycle_ticks) — no local YAML anymore,
+  # see memory-bank/archive/mock-data-generator-legacy-config/. Onboarding a
+  # device in the portal makes it start emitting within one poll cycle.
+  mock-data-generator:
+    build:
+      context: ./mock-data-generator
+    environment:
+      WS_HOST: "0.0.0.0"
+      WS_PORT: "8765"
+      REGISTRY_URL: "http://internal-portal-backend:4000/api/registry"
+      REGISTRY_API_KEY: "${REGISTRY_API_KEY:?REGISTRY_API_KEY must be set}"
+    ports:
+      - "8765:8765"
+    depends_on:
+      internal-portal-backend:
+        condition: service_started
+    restart: unless-stopped
+
+  data-ingestion-pipeline:
+    build:
+      context: ./data-ingestion-pipeline
+    environment:
+      WS_URL: "ws://mock-data-generator:8765"
+      REDIS_HOST: "redis"
+      REGISTRY_URL: "http://internal-portal-backend:4000/api/registry"
+      REGISTRY_API_KEY: "${REGISTRY_API_KEY:?REGISTRY_API_KEY must be set}"
+    depends_on:
+      redis:
+        condition: service_healthy
+      mock-data-generator:
+        condition: service_started
+      internal-portal-backend:
+        condition: service_started
+    restart: unless-stopped
+
+  redisinsight:
+    image: redis/redisinsight:latest
+    ports:
+      - "5540:5540"
+    depends_on:
+      - redis
+
+  # DB GUI for both Postgres instances (timescaledb + postgres) — one
+  # lightweight container, pick which server to connect to at login.
+  adminer:
+    image: adminer:latest
+    ports:
+      - "8080:8080"
+    depends_on:
+      - timescaledb
+      - postgres
+
+  timescaledb:
+    image: timescale/timescaledb:latest-pg16
+    environment:
+      POSTGRES_DB: "meridian"
+      POSTGRES_USER: "meridian"
+      POSTGRES_PASSWORD: "${TIMESCALE_PASSWORD:?TIMESCALE_PASSWORD must be set}"
+    ports:
+      - "5432:5432"
+    volumes:
+      - timescaledb-data:/var/lib/postgresql/data
+      - ./telemetry-consumer/db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "meridian"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  telemetry-consumer:
+    build:
+      context: ./telemetry-consumer
+    environment:
+      REDIS_HOST: "redis"
+      TIMESCALE_HOST: "timescaledb"
+      TIMESCALE_PASSWORD: "${TIMESCALE_PASSWORD:?TIMESCALE_PASSWORD must be set}"
+    depends_on:
+      redis:
+        condition: service_healthy
+      timescaledb:
+        condition: service_healthy
+      data-ingestion-pipeline:
+        condition: service_started
+    restart: unless-stopped
+
+  # Relational DB — tenants/regions/sites/devices/machine-types/users/grants.
+  # Fully separate instance from timescaledb (telemetry only) so dashboard/auth
+  # reads never contend with telemetry write load. Owned/written exclusively
+  # by the internal onboarding portal below; nothing else connects to it
+  # directly — the ingestion pipeline reads devices via the portal's HTTP
+  # registry endpoint, not this DB.
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: "meridian"
+      POSTGRES_USER: "meridian"
+      POSTGRES_PASSWORD: "${PLATFORM_DB_PASSWORD:?PLATFORM_DB_PASSWORD must be set}"
+    ports:
+      - "5433:5432"   # 5433 on the host — timescaledb already holds 5432
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      # docker-entrypoint-initdb.d runs *.sql alphabetically — this base schema
+      # must run before main-api's (it creates devices/tenants/etc. that
+      # main-api's indexes/FKs reference), hence the 001-/002- prefixes on both.
+      - ./postgres/schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
+      # main-api's own tables (alarms/process_runs/audit_log) — a second
+      # service-owned schema file applied alongside the one above on first
+      # init of this volume, same pattern as telemetry-consumer/db/schema.sql.
+      - ./main-api/db/schema.sql:/docker-entrypoint-initdb.d/002-main-api.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "meridian"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  # Internal onboarding portal — Glance-staff-only. Fastify API + Vite/React
+  # frontend, own basic username/password login (no SSO), separate from the
+  # main website's IdP-based auth. Owns the postgres DB above exclusively.
+  internal-portal-backend:
+    build:
+      context: ./internal-portal/backend
+    environment:
+      PLATFORM_DB_HOST: "postgres"
+      PLATFORM_DB_PASSWORD: "${PLATFORM_DB_PASSWORD:?PLATFORM_DB_PASSWORD must be set}"
+      JWT_SECRET: "${PORTAL_JWT_SECRET:?PORTAL_JWT_SECRET must be set}"
+      REGISTRY_API_KEY: "${REGISTRY_API_KEY:?REGISTRY_API_KEY must be set}"
+      PORTAL_ADMIN_USERNAME: "${PORTAL_ADMIN_USERNAME:?PORTAL_ADMIN_USERNAME must be set}"
+      PORTAL_ADMIN_PASSWORD: "${PORTAL_ADMIN_PASSWORD:?PORTAL_ADMIN_PASSWORD must be set}"
+      FRONTEND_ORIGIN: "http://localhost:5173"
+    ports:
+      - "4000:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  internal-portal-frontend:
+    build:
+      context: ./internal-portal/frontend
+      args:
+        VITE_API_BASE_URL: "http://localhost:4000"
+    ports:
+      - "5173:80"
+    depends_on:
+      - internal-portal-backend
+    restart: unless-stopped
+
+  # Main website API — client-facing dashboard's backend. Reads both DBs
+  # above (read-only against internal-portal's/telemetry-consumer's tables),
+  # owns its own new tables (alarms/process_runs/audit_log, main-api/db/schema.sql).
+  # Auth is stubbed (ENABLE_DEV_LOGIN) until real Keycloak/Authentik lands —
+  # see memory-bank/main-api-requirements.md.
+  main-api:
+    build:
+      context: ./main-api
+    environment:
+      NODE_ENV: "development"
+      PORT: "4100"
+      PLATFORM_DB_HOST: "postgres"
+      PLATFORM_DB_PASSWORD: "${PLATFORM_DB_PASSWORD:?PLATFORM_DB_PASSWORD must be set}"
+      TIMESCALE_DB_HOST: "timescaledb"
+      TIMESCALE_DB_PASSWORD: "${TIMESCALE_PASSWORD:?TIMESCALE_PASSWORD must be set}"
+      AUTH_JWT_SECRET: "${MAIN_API_JWT_SECRET:?MAIN_API_JWT_SECRET must be set}"
+      ENABLE_DEV_LOGIN: "true"
+    ports:
+      - "4100:4100"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      timescaledb:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Client-facing Meridian dashboard — Vite/React, own dark design system
+  # ported from client/'s mock (no shadcn). Talks to main-api directly via
+  # bearer-token auth (POST /auth/dev-login, stubbed until real Keycloak/
+  # Authentik lands) — a same-origin cookie session, unlike internal-portal's,
+  # isn't applicable here since this is a separate origin from main-api.
+  client-app:
+    build:
+      context: ./client-app
+      args:
+        VITE_API_BASE_URL: "http://localhost:4100"
+    ports:
+      - "5174:80"
+    depends_on:
+      - main-api
+    restart: unless-stopped
+
+volumes:
+  timescaledb-data:
+  postgres-data:

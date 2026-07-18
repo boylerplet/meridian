@@ -1,0 +1,164 @@
+# Tea Withering Machine Type
+#
+# Metric kinds:
+#   analog       — bounded random walk (min/max/nominal/variance), as before
+#   state        — 0.0/1.0 flag, mutually exclusive with other metrics sharing
+#                  its `group` (exactly one member of the group is 1.0 at a time)
+#   cycle_edge   — pulses 1.0 on the shared batch cycle's start/end tick, else 0.0
+#   cycle_trend  — linear ramp from trend_from to trend_to across the batch
+#                  cycle, plus jitter. Each endpoint is either another metric's
+#                  id (dynamic) or a literal number (fixed)
+#
+# batch_cycle_ticks defines the shared cycle length (in ticks, at this
+# machine's emit interval) used by every cycle_edge/cycle_trend metric below:
+# recipe_start pulses tick 0, recipe_end pulses the last tick; current_moisture_pct
+# ramps from initial_moisture_pct down to target_moisture_pct; loadcell_1/2/3 ramp
+# from their loaded (wet) weight down to their withered (dry) weight. The cycle
+# then loops for the next batch. 180 ticks @ 60s/tick = 3h withering run.
+
+name: "Tea Withering System"
+batch_cycle_ticks: 180
+
+metrics:
+  - id: "initial_moisture_pct"
+    kind: "analog"
+    unit: "percent"
+    min: 70.0
+    max: 85.0
+    nominal: 78.0
+    variance: 0.5
+
+  - id: "target_moisture_pct"
+    kind: "analog"
+    unit: "percent"
+    min: 55.0
+    max: 70.0
+    nominal: 65.0
+    variance: 0.3
+
+  - id: "current_moisture_pct"
+    kind: "cycle_trend"
+    unit: "percent"
+    min: 0.0
+    max: 100.0
+    trend_from: "initial_moisture_pct"
+    trend_to: "target_moisture_pct"
+    noise: 0.3
+
+  # Weight decline derived from dry-matter conservation: wet_weight = dry_matter / (1 - moisture_fraction).
+  # With moisture going 78% -> 65%, each cell's load settles to ~63% of its loaded weight by cycle end.
+  - id: "loadcell_1"
+    kind: "cycle_trend"
+    unit: "grams"
+    min: 0.0
+    max: 250.0
+    trend_from: 200.0
+    trend_to: 126.0
+    noise: 3.0
+
+  - id: "loadcell_2"
+    kind: "cycle_trend"
+    unit: "grams"
+    min: 0.0
+    max: 250.0
+    trend_from: 195.0
+    trend_to: 123.0
+    noise: 3.0
+
+  - id: "loadcell_3"
+    kind: "cycle_trend"
+    unit: "grams"
+    min: 0.0
+    max: 250.0
+    trend_from: 205.0
+    trend_to: 129.0
+    noise: 3.0
+
+  - id: "ambient_dry_bulb_temp_f"
+    kind: "analog"
+    unit: "fahrenheit"
+    min: 55.0
+    max: 95.0
+    nominal: 73.0
+    variance: 1.0
+
+  - id: "ambient_wet_bulb_temp_f"
+    kind: "analog"
+    unit: "fahrenheit"
+    min: 50.0
+    max: 85.0
+    nominal: 66.0
+    variance: 0.8
+
+  - id: "trough_dry_bulb_temp_f"
+    kind: "analog"
+    unit: "fahrenheit"
+    min: 60.0
+    max: 100.0
+    nominal: 75.0
+    variance: 1.0
+
+  - id: "trough_wet_bulb_temp_f"
+    kind: "analog"
+    unit: "fahrenheit"
+    min: 55.0
+    max: 90.0
+    nominal: 68.0
+    variance: 0.8
+
+  - id: "inlet_air_temp_f"
+    kind: "analog"
+    unit: "fahrenheit"
+    min: 65.0
+    max: 130.0
+    nominal: 90.0
+    variance: 1.5
+
+  - id: "fan_on_state"
+    kind: "state"
+    unit: "bool"
+    min: 0.0
+    max: 1.0
+    group: "fan_state"
+
+  - id: "fan_off_state"
+    kind: "state"
+    unit: "bool"
+    min: 0.0
+    max: 1.0
+    group: "fan_state"
+
+  - id: "fan_reverse_state"
+    kind: "state"
+    unit: "bool"
+    min: 0.0
+    max: 1.0
+    group: "fan_state"
+
+  - id: "flame_on_state"
+    kind: "state"
+    unit: "bool"
+    min: 0.0
+    max: 1.0
+    group: "flame_state"
+
+  - id: "flame_off_state"
+    kind: "state"
+    unit: "bool"
+    min: 0.0
+    max: 1.0
+    group: "flame_state"
+
+  - id: "recipe_start"
+    kind: "cycle_edge"
+    unit: "bool"
+    min: 0.0
+    max: 1.0
+    edge: "start"
+
+  - id: "recipe_end"
+    kind: "cycle_edge"
+    unit: "bool"
+    min: 0.0
+    max: 1.0
+    edge: "end"

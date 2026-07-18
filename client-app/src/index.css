@@ -1,0 +1,78 @@
+@import "tailwindcss";
+@import "@fontsource-variable/space-grotesk";
+
+/* Design tokens ported from client/js/theme-config.js + client/css/theme.css —
+   dark-only violet-charcoal system, not Tailwind/shadcn defaults. Declaring
+   these directly in @theme (not the :root-var + @theme-inline indirection
+   internal-portal uses) since there's no light variant to switch away from. */
+@theme {
+  --color-canvas: #1C1D26;
+  --color-surface-1: #242631;
+  --color-surface-2: #2D303F;
+  --color-surface-3: #383C4E;
+  --color-ink-1: #F4F5F9;
+  --color-ink-2: #B7BAC9;
+  --color-ink-3: #8A8DA0;
+
+  --color-emerald-400: #86EFC2;
+  --color-emerald-500: #5FDBA0;
+  --color-emerald-600: #3FBE84;
+  --color-amber-400: #FFD98F;
+  --color-amber-500: #FFC24E;
+  --color-amber-600: #F2A62E;
+  --color-red-400: #FF9C9C;
+  --color-red-500: #FF7B7B;
+  --color-red-600: #F2565D;
+  --color-sky-400: #92B7FF;
+  --color-sky-500: #6396FF;
+  --color-sky-600: #4576E8;
+  --color-slate-400: #A9ADBE;
+  --color-slate-500: #8B8FA1;
+  --color-slate-600: #6E7284;
+  --color-violet-400: #D2BBFF;
+  --color-violet-500: #C4A8FF;
+  --color-violet-600: #A87EF0;
+
+  --font-sans: 'Space Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --radius-2xl: 20px;
+  --radius-3xl: 28px;
+  --shadow-panel: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 24px 48px -20px rgba(0, 0, 0, 0.65);
+  --shadow-panel-hover: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 28px 56px -18px rgba(0, 0, 0, 0.7);
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink-1);
+  font-feature-settings: 'cv11' 1, 'ss01' 1;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: rgba(99, 150, 255, 0.35);
+}
+
+:focus-visible {
+  outline: 2px solid #6396FF;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* thin, unobtrusive — default scrollbars read as light-mode chrome and break the frame */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #383C4E; border-radius: 8px; border: 2px solid #1C1D26; }
+::-webkit-scrollbar-thumb:hover { background: #454A60; }
+
+@keyframes glow-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+.glow-pulse { animation: glow-pulse 2s ease-in-out infinite; }

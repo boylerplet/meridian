@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Reports — Meridian</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><rect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%236396FF%22/><text x=%2216%22 y=%2222%22 font-size=%2216%22 font-family=%22sans-serif%22 font-weight=%22700%22 fill=%22white%22 text-anchor=%22middle%22>M</text></svg>" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="js/theme-config.js"></script>
+<link rel="stylesheet" href="css/theme.css" />
+<script src="https://unpkg.com/lenis@1/dist/lenis.min.js"></script>
+</head>
+<body class="bg-canvas text-ink-1 font-sans">
+  <div class="flex h-screen overflow-hidden">
+    <aside id="sidebar" class="w-72 shrink-0 bg-surface-1 overflow-y-auto flex flex-col"></aside>
+    <div class="flex-1 flex flex-col overflow-hidden">
+      <header id="topbar" class="h-20 shrink-0 bg-surface-1 flex items-center px-8"></header>
+      <div id="critical-banner-slot"></div>
+      <main id="main-content" class="flex-1 overflow-y-auto"><div id="content-inner" class="p-10 pb-20"></div></main>
+    </div>
+  </div>
+
+  <script src="js/mock-data.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/lenis-init.js"></script>
+  <script src="js/reports.js"></script>
+  <script>
+    const site = SITES[0];
+    Nav.render({ page: 'reports', siteId: site.id });
+    renderReportsPage();
+    initSmoothScroll();
+  </script>
+</body>
+</html>

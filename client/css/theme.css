@@ -1,0 +1,37 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: #1C1D26;
+  font-feature-settings: 'cv11' 1, 'ss01' 1;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: rgba(99, 150, 255, 0.35);
+}
+
+:focus-visible {
+  outline: 2px solid #6396FF;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* thin, unobtrusive — default scrollbars read as light-mode chrome and break the frame */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #383C4E; border-radius: 8px; border: 2px solid #1C1D26; }
+::-webkit-scrollbar-thumb:hover { background: #454A60; }
+
+@keyframes glow-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+.glow-pulse { animation: glow-pulse 2s ease-in-out infinite; }

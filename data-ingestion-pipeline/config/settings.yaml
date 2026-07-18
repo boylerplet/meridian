@@ -1,0 +1,21 @@
+# Data Ingestion Pipeline — Settings
+
+websocket:
+  url: "ws://mock-data-generator:8765"  # override via WS_URL env var
+  reconnect_delay_seconds: 5            # wait before reconnection attempt
+
+buffer:
+  flush_interval_seconds: 60            # default flush window for nodes with no per-node interval in the registry
+  tick_seconds: 1                       # how often the buffer checks for nodes whose window has elapsed
+
+device_registry:
+  url: "http://internal-portal-backend:4000/api/registry"  # override via REGISTRY_URL env var
+  # api_key has no default here — set via REGISTRY_API_KEY env var, required, never hardcoded
+  poll_interval_seconds: 30                                  # re-fetch cadence; override via REGISTRY_POLL_INTERVAL_SECONDS
+  timeout_seconds: 5
+
+redis:
+  host: "redis"                         # override via REDIS_HOST env var
+  port: 6379
+  stream_key: "meridian:telemetry"      # Redis Stream key ingestion writes to
+  max_stream_length: 100000             # MAXLEN for the Redis Stream (approx trim)

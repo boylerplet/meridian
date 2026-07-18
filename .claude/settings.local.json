@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(Get-ChildItem -Path \"D:\\\\WSL\\\\Ubuntu\\\\home\\\\work\\\\softawre\\\\meridian\\\\project\" -Recurse -Force)",
+      "Bash(Select-Object FullName)",
+      "Bash(Sort-Object FullName)",
+      "Bash(node --check js/map.js)",
+      "Bash(node --check js/zone.js)",
+      "Bash(python -m pytest -q)",
+      "Bash(./.venv/bin/pytest -q)",
+      "Bash(wsl.exe *)",
+      "WebFetch(domain:ui.shadcn.com)",
+      "Bash(export NVM_DIR=$HOME/.nvm)"
+    ]
+  }
+}

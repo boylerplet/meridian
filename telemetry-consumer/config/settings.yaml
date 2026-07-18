@@ -1,0 +1,19 @@
+# Telemetry Consumer — Settings
+
+redis:
+  host: "redis"                          # override via REDIS_HOST env var
+  port: 6379
+  stream_key: "meridian:telemetry"       # same stream the ingestion pipeline writes to
+  consumer_group: "telemetry-consumer-group"
+  consumer_name: "telemetry-consumer-1"  # override via CONSUMER_NAME env var if running >1 replica
+  batch_size: 100                        # max entries read per XREADGROUP call
+  block_ms: 5000                         # how long to block waiting for new entries
+
+database:
+  host: "timescaledb"                    # override via TIMESCALE_HOST env var
+  port: 5432
+  name: "meridian"
+  user: "meridian"
+  # password via TIMESCALE_PASSWORD env var — never hardcoded
+  pool_min_size: 1
+  pool_max_size: 5

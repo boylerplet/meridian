@@ -1,0 +1,29 @@
+# Defines all machine instances that the mock generator will simulate.
+# To add a new machine: add an entry here with a unique id and a valid machine_type.
+# machine_type must match a filename in config/machine_types/ (without .yaml extension).
+#
+# interval_seconds (global): default emit cadence for all machines.
+# Per-machine override: add interval_seconds under the machine entry to override.
+
+interval_seconds: 60  # default — used when a machine does not specify its own
+
+machines:
+  - id: "tea-withering-001"
+    name: "Tea Withering Unit 1"
+    machine_type: "tea_withering"
+    # inherits global 60s
+
+  - id: "tea-withering-002"
+    name: "Tea Withering Unit 2"
+    machine_type: "tea_withering"
+    # inherits global 60s
+
+  - id: "blast-furnace-001"
+    name: "Blast Furnace Unit 1"
+    machine_type: "blast_furnace"
+    interval_seconds: 30  # higher-risk machine — emit more frequently
+
+  - id: "blast-furnace-002"
+    name: "Blast Furnace Unit 2"
+    machine_type: "blast_furnace"
+    interval_seconds: 30
